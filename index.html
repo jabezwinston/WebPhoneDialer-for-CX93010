@@ -1,0 +1,197 @@
+<!doctype html>
+<!--
+  Copyright (c) 2026 Jabez Winston
+  Date : 10-Mar-2026
+  Developed with assistance from Anthropic Claude Code
+  SPDX-License-Identifier: MIT
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>PhoneDialer</title>
+  <meta name="description" content="Softphone for the Conexant CX93010 voice modem — Web Serial / WebUSB, G.711 Mu-law, WASM echo cancellation." />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141920" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="css/app.css" />
+  <script>
+    // Apply the saved theme before first paint.
+    try {
+      const s = JSON.parse(localStorage.getItem('phonedialer.settings') || '{}');
+      if (s.theme === 'light' || s.theme === 'dark') document.documentElement.dataset.theme = s.theme;
+    } catch {}
+  </script>
+</head>
+<body data-view="keypad">
+
+<!-- Icons: PhoneDialer's own set. Solid shapes on a 24 px grid, details cut out. -->
+<svg xmlns="http://www.w3.org/2000/svg" hidden>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path transform="rotate(-135 12 12)" d="M.6 13.2C2.2 8.7 6.8 6.8 12 6.8s9.8 1.9 11.4 6.4c.3.9-.1 1.9-1 2.3l-4.1 1.9c-.9.4-1.9 0-2.3-.9l-1.3-2.9c-.3-.7-.1-1.4.4-1.9l1-.9c-2.7-.8-5.5-.8-8.2 0l1 .9c.5.5.7 1.2.4 1.9l-1.3 2.9c-.4.9-1.4 1.3-2.3.9l-4.1-1.9c-.9-.4-1.3-1.4-1-2.3z"/></symbol>
+  <symbol id="i-phone-out" viewBox="0 0 24 24"><use href="#i-phone" width="24" height="24" transform="translate(-.12 3.48) scale(.86)"/><path d="M15.5 1H23v7.5l-2.6-2.6-4.2 4.2-2.3-2.3 4.2-4.2z"/></symbol>
+  <symbol id="i-phone-in" viewBox="0 0 24 24"><use href="#i-phone" width="24" height="24" transform="translate(-.12 3.48) scale(.86)"/><path d="M21.5 10.1H14V2.6l2.6 2.6L20.8 1l2.3 2.3-4.2 4.2z"/></symbol>
+  <symbol id="i-phone-missed" viewBox="0 0 24 24"><use href="#i-phone" width="24" height="24" transform="translate(-.12 3.48) scale(.86)"/><path d="M15.64 0.72L18.4 3.48L21.16 0.72L23.28 2.84L20.52 5.6L23.28 8.36L21.16 10.48L18.4 7.72L15.64 10.48L13.52 8.36L16.28 5.6L13.52 2.84z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M8 5a4 4 0 0 1 8 0v1.5H8z"/><path d="M8 8.5h8V10a4 4 0 0 1-8 0z"/><path fill="none" stroke="currentColor" stroke-width="2.5" d="M4.25 10.5v1a7.75 7.75 0 0 0 15.5 0v-1"/><path d="M10.75 19h2.5v2H17v2.5H7V21h3.75z"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M8.1 4.2A4 4 0 0 1 16 5v7.1z"/><path fill="none" stroke="currentColor" stroke-width="2.5" d="M4.25 10.5v1A7.75 7.75 0 0 0 14.8 18.7"/><path fill="none" stroke="currentColor" stroke-width="2.5" d="M19.75 10.5v1A7.75 7.75 0 0 1 18.9 15"/><path d="M10.75 19h2.5v2H17v2.5H7V21h3.75z"/><path fill="none" stroke="currentColor" stroke-width="2.8" d="M1.6 1.6L22.4 22.4"/></symbol>
+  <symbol id="i-keypad" viewBox="0 0 24 24"><rect x="2" y="1.25" width="5" height="4.25" rx="1"/><rect x="9.5" y="1.25" width="5" height="4.25" rx="1"/><rect x="17" y="1.25" width="5" height="4.25" rx="1"/><rect x="2" y="7" width="5" height="4.25" rx="1"/><rect x="9.5" y="7" width="5" height="4.25" rx="1"/><rect x="17" y="7" width="5" height="4.25" rx="1"/><rect x="2" y="12.75" width="5" height="4.25" rx="1"/><rect x="9.5" y="12.75" width="5" height="4.25" rx="1"/><rect x="17" y="12.75" width="5" height="4.25" rx="1"/><rect x="2" y="18.5" width="5" height="4.25" rx="1"/><rect x="9.5" y="18.5" width="5" height="4.25" rx="1"/><rect x="17" y="18.5" width="5" height="4.25" rx="1"/></symbol>
+  <symbol id="i-volume-low" viewBox="0 0 24 24"><path d="M2 8h3.5v8H2a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M7.5 7.6l4-3.9A.9.9 0 0 1 13 4.4v15.2a.9.9 0 0 1-1.5.7l-4-3.9z"/><path fill="none" stroke="currentColor" stroke-width="2.5" d="M15.8 8a5.6 5.6 0 0 1 0 8"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M2 8h3.5v8H2a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M7.5 7.6l4-3.9A.9.9 0 0 1 13 4.4v15.2a.9.9 0 0 1-1.5.7l-4-3.9z"/><path fill="none" stroke="currentColor" stroke-width="2.5" d="M15.8 8a5.6 5.6 0 0 1 0 8M18.4 4.2a10 10 0 0 1 0 15.6"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><rect x="6.5" y="1" width="3" height="5.5" rx="0.75"/><rect x="14.5" y="1" width="3" height="5.5" rx="0.75"/><path d="M4 8.5h16v1.5a6.5 6.5 0 0 1-6.5 6.5h-3A6.5 6.5 0 0 1 4 10z"/><path d="M10.5 18.5h3v5h-3z"/></symbol>
+  <symbol id="i-backspace" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M8.9 4H21a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8.9a2 2 0 0 1-1.5-.7L1.4 12.9a1.4 1.4 0 0 1 0-1.8l6-6.4A2 2 0 0 1 8.9 4zM11.74 7.69L14.5 10.44L17.26 7.69L18.81 9.24L16.06 12L18.81 14.76L17.26 16.31L14.5 13.56L11.74 16.31L10.19 14.76L12.94 12L10.19 9.24z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM10.9 5h2.2v6.4l4.1 2.4-1.1 1.9-5.2-3z"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3.5 3h17A2.5 2.5 0 0 1 23 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 1 18.5v-13A2.5 2.5 0 0 1 3.5 3zM4 13L8.25 13L9.8 9.48L14.2 19.48L17.05 13L20 13L20 11L15.75 11L14.2 14.52L9.8 4.52L6.95 11L4 11z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><rect x="1" y="13" width="6" height="4.5" rx="1"/><path d="M2.75 1.5h2.5V11.25h-2.5z"/><path d="M2.75 19.25h2.5V22.5h-2.5z"/><rect x="9" y="4.5" width="6" height="4.5" rx="1"/><path d="M10.75 1.5h2.5V2.75h-2.5z"/><path d="M10.75 10.75h2.5V22.5h-2.5z"/><rect x="17" y="10" width="6" height="4.5" rx="1"/><path d="M18.75 1.5h2.5V8.25h-2.5z"/><path d="M18.75 16.25h2.5V22.5h-2.5z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" d="M10 2.75a7.25 7.25 0 1 0 0 14.5 7.25 7.25 0 0 0 0-14.5z"/><path fill="none" stroke="currentColor" stroke-width="4" d="M17.3 17.3l5 5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" d="M4.08 9.88A8.2 8.2 0 0 1 18.09 6.51"/><path d="M21.21 3.7L14.97 9.32L22.24 11.12z"/><path fill="none" stroke="currentColor" stroke-width="3" d="M19.92 14.12A8.2 8.2 0 0 1 5.91 17.49"/><path d="M2.79 20.3L9.03 14.68L1.76 12.88z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M1.6 3.2a1 1 0 0 1 1.4-1.1L23 11H5z"/><path d="M1.6 20.8a1 1 0 0 0 1.4 1.1L23 13H5z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M10.25 1h3.5v7H19l-7 8.2L5 8h5.25z"/><rect x="2" y="19" width="20" height="3.75" rx="1"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6.5 1h11A2.5 2.5 0 0 1 20 3.5v17a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 20.5v-17A2.5 2.5 0 0 1 6.5 1zM10.9 5v6H7.2l4.8 5.8 4.8-5.8h-3.7V5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M9 1h6a1 1 0 0 1 1 1v1.5h5a1 1 0 0 1 1 1v2H2v-2a1 1 0 0 1 1-1h5V2a1 1 0 0 1 1-1z"/><path fill-rule="evenodd" d="M4 8.5h16l-.9 12.6a2 2 0 0 1-2 1.9H6.9a2 2 0 0 1-2-1.9zM8.4 11.5v8h2v-8zM13.6 11.5v8h2v-8z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 3.6a1.5 1.5 0 0 1 2.3-1.3l13 8.4a1.5 1.5 0 0 1 0 2.6l-13 8.4A1.5 1.5 0 0 1 5 20.4z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="4.5" y="2.5" width="5.5" height="19" rx="1"/><rect x="14" y="2.5" width="5.5" height="19" rx="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M5.14 2.6L12 9.45L18.86 2.6L21.4 5.14L14.55 12L21.4 18.86L18.86 21.4L12 14.55L5.14 21.4L2.6 18.86L9.45 12L2.6 5.14z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.6" d="M2.8 12.2l6.2 6.2L21.2 6.2"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><rect x="3" y="10.2" width="18" height="3.6" rx="0"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 2.9a2.3 2.3 0 0 1 4 0l9 16.2a2.3 2.3 0 0 1-2 3.4H3a2.3 2.3 0 0 1-2-3.4zM10.8 8v7h2.4V8zM10.8 16.8v2.5h2.4v-2.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zM10.8 5.5V8h2.4V5.5zM10.8 10v8.5h2.4V10z"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-phone"/></svg></span>
+      <div class="brand-name">PhoneDialer<span class="brand-sub">CX93010 voice modem</span></div>
+    </div>
+    <div class="conn">
+      <span class="conn-pill" id="conn-pill" data-conn="offline" role="status">
+        <span class="dot"></span>
+        <span id="conn-label">Offline</span>
+        <span class="detail" id="conn-detail"></span>
+      </span>
+      <button type="button" class="btn btn-primary" id="btn-connect">
+        <svg class="icon"><use href="#i-power"/></svg><span>Connect</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ─────────── Phone ─────────── -->
+    <section class="pane pane-phone" id="pane-phone" aria-label="Phone">
+      <div class="phone-card card" id="phone" data-state="offline" data-mode="dial">
+        <div class="banner" id="banner" hidden>
+          <svg class="icon"><use href="#i-alert"/></svg><span id="banner-text"></span>
+        </div>
+
+        <div class="display">
+          <span class="status" role="status" aria-live="polite">
+            <span class="label" id="status-label">Not connected</span>
+            <span class="timer" id="status-timer"></span>
+          </span>
+          <div class="display-name" id="display-name"></div>
+          <div class="display-number" id="display-number" aria-live="polite"></div>
+          <div class="display-sub" id="display-sub"></div>
+        </div>
+
+        <div class="incall" id="incall">
+          <div class="incall-buttons">
+            <button type="button" class="ctl" id="btn-mute" aria-pressed="false">
+              <span class="ring"><svg class="icon"><use href="#i-mic"/></svg></span><span>Mute</span>
+            </button>
+            <button type="button" class="ctl" id="btn-keypad" aria-pressed="false">
+              <span class="ring"><svg class="icon"><use href="#i-keypad"/></svg></span><span>Keypad</span>
+            </button>
+          </div>
+          <label class="volume">
+            <svg class="icon"><use href="#i-volume-low"/></svg>
+            <input type="range" id="call-volume" min="0" max="1" step="0.05" aria-label="Speaker volume" />
+            <svg class="icon"><use href="#i-volume"/></svg>
+          </label>
+        </div>
+
+        <div class="keypad" id="keypad" role="group" aria-label="Dial pad">
+          <button type="button" class="key" data-key="1">1<small></small></button>
+          <button type="button" class="key" data-key="2">2<small>ABC</small></button>
+          <button type="button" class="key" data-key="3">3<small>DEF</small></button>
+          <button type="button" class="key" data-key="4">4<small>GHI</small></button>
+          <button type="button" class="key" data-key="5">5<small>JKL</small></button>
+          <button type="button" class="key" data-key="6">6<small>MNO</small></button>
+          <button type="button" class="key" data-key="7">7<small>PQRS</small></button>
+          <button type="button" class="key" data-key="8">8<small>TUV</small></button>
+          <button type="button" class="key" data-key="9">9<small>WXYZ</small></button>
+          <button type="button" class="key" data-key="*" title="Hold for a pause (,)">*<small></small></button>
+          <button type="button" class="key" data-key="0">0<small>+</small></button>
+          <button type="button" class="key" data-key="#">#<small></small></button>
+        </div>
+
+        <div class="actions">
+          <button type="button" class="side-action hide-keypad" id="btn-hide-keypad" aria-label="Hide keypad" title="Hide keypad">
+            <svg class="icon"><use href="#i-x"/></svg>
+          </button>
+          <button type="button" class="call-btn" id="btn-call" aria-label="Call" disabled>
+            <svg class="icon"><use href="#i-phone"/></svg>
+          </button>
+          <button type="button" class="side-action backspace" id="btn-backspace" aria-label="Delete (hold to clear)" title="Delete — hold to clear">
+            <svg class="icon"><use href="#i-backspace"/></svg>
+          </button>
+        </div>
+
+        <div class="incoming" id="incoming" hidden>
+          <div class="avatar" id="incoming-avatar"><svg class="icon"><use href="#i-phone-in"/></svg></div>
+          <div class="incoming-label">Incoming call</div>
+          <div class="incoming-name" id="incoming-name">Unknown</div>
+          <div class="incoming-number" id="incoming-number"></div>
+          <div class="incoming-actions">
+            <button type="button" class="ctl decline" id="btn-decline">
+              <span class="ring"><svg class="icon"><use href="#i-phone"/></svg></span><span>Decline</span>
+            </button>
+            <button type="button" class="ctl answer" id="btn-answer">
+              <span class="ring"><svg class="icon"><use href="#i-phone"/></svg></span><span>Answer</span>
+            </button>
+          </div>
+          <div class="kbd-hint"><kbd>Enter</kbd> answer · <kbd>Esc</kbd> decline</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────── Recents · Diagnostics · Settings ─────────── -->
+    <section class="pane pane-side card" id="pane-side" aria-label="Details">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab" role="tab" data-tab="recents" aria-selected="true" aria-controls="panel-recents">
+          <svg class="icon"><use href="#i-clock"/></svg>Recents<span class="badge" data-missed hidden></span>
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="diagnostics" aria-selected="false" aria-controls="panel-diagnostics">
+          <svg class="icon"><use href="#i-activity"/></svg>Diagnostics
+        </button>
+        <button type="button" class="tab" role="tab" data-tab="settings" aria-selected="false" aria-controls="panel-settings">
+          <svg class="icon"><use href="#i-sliders"/></svg>Settings
+        </button>
+      </div>
+      <div class="panel" id="panel-recents" role="tabpanel"></div>
+      <div class="panel" id="panel-diagnostics" role="tabpanel" hidden></div>
+      <div class="panel" id="panel-settings" role="tabpanel" hidden></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Sections">
+    <button type="button" class="nav-btn" data-view="keypad" aria-current="page">
+      <svg class="icon"><use href="#i-keypad"/></svg>Keypad
+    </button>
+    <button type="button" class="nav-btn" data-view="recents">
+      <svg class="icon"><use href="#i-clock"/></svg>Recents<span class="badge" data-missed hidden></span>
+    </button>
+    <button type="button" class="nav-btn" data-view="diagnostics">
+      <svg class="icon"><use href="#i-activity"/></svg>Diagnostics
+    </button>
+    <button type="button" class="nav-btn" data-view="settings">
+      <svg class="icon"><use href="#i-sliders"/></svg>Settings
+    </button>
+  </nav>
+
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
